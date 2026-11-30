@@ -37,3 +37,8 @@ data/uploads/
 data/logs/
 data/api.pid
 CLAUDE.md
+
+.claude/
+frontend/*.tsbuildinfo
+data/evals/logs/
+data/evals/

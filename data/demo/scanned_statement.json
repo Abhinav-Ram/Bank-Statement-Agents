@@ -1,0 +1,6 @@
+{
+ "order": 3,
+ "title": "Scanned statement \u00b7 2 months",
+ "description": "An image-only scan (no text layer), slightly skewed and noisy.",
+ "expect": "Read with Apple Vision OCR (about a minute); rows that don't add up are re-read."
+}

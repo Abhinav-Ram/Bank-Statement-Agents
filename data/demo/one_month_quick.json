@@ -1,0 +1,6 @@
+{
+ "order": 4,
+ "title": "Short month \u00b7 1 month",
+ "description": "A one-month statement ending with a printed carried-forward (C/F) balance.",
+ "expect": "The closing balance is read from the C/F row; a quick end-to-end run."
+}

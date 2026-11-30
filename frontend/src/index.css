@@ -1,0 +1,11 @@
+@import "tailwindcss";
+@plugin "daisyui" {
+  themes: corporate --default, dark --prefersdark;
+}
+
+/* Money and ids line up in tables */
+.tabular { font-variant-numeric: tabular-nums; }
+
+/* Cards are flex columns: let their children shrink so wide tables scroll inside their own
+   overflow box instead of widening the page on phones. */
+.card-body > * { min-width: 0; }

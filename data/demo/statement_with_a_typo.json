@@ -1,0 +1,6 @@
+{
+ "order": 2,
+ "title": "Statement with a typo \u00b7 needs review",
+ "description": "One debit on row 9 is printed with two digits swapped, so the running balance breaks.",
+ "expect": "Pauses for review: the card for row 9 suggests the true amount \u20b9842.60."
+}

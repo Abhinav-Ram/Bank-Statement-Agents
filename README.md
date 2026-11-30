@@ -1,5 +1,11 @@
 # Bank Statement Agents
 
+Asking questions of documents in plain English has become routine: split the text into chunks,
+embed them, retrieve the closest passages and let an LLM answer. That works well for prose. It
+works poorly for structured financial documents, where the answer sits in a table, depends on
+arithmetic across many rows, and is wrong if a single digit is misread. This project is an attempt
+at doing it properly for one such document, the bank statement.
+
 Upload a bank statement PDF, digital or scanned, and ask questions about it in plain English. The
 app reads the statement, checks that every balance adds up, asks you when something doesn't,
 categorises the spending, flags anything unusual, and answers questions with the exact
@@ -24,12 +30,24 @@ financial text and tables remained hard for current models and RAG methods
 ([T2-RAGBench](https://arxiv.org/html/2506.12071v1)). A bank statement is mostly table, and the
 questions people ask about one are mostly arithmetic: how much, since when, compared with what.
 
-So this project treats the statement as data with rules. Money is stored as integer paise, every
-row has to satisfy *previous balance + credit − debit = balance*, and totals are computed by SQL.
-The LLM reads headers, repairs unclear rows from the numbers printed on them, chooses tools, and
-writes wording. It never produces a number that the code or the PDF didn't. Semantic search is
-still there for the questions arithmetic can't answer, like "that transfer to the plumber" or a
-merchant printed as `AMZN MKTP IN*2K4`.
+So the project splits the work in two and keeps arithmetic out of the LLM's hands:
+
+- Ingestion turns each PDF into checked, structured data. A deterministic parser rebuilds the
+  table from the PDF's text layer, or from Apple Vision OCR boxes for scans. Every row must
+  satisfy *previous balance + credit − debit = balance*; rows that don't are re-read or shown to a
+  person for review. The result is stored in Postgres as typed transactions (money as integer
+  paise) with categories, anomalies and a summary, and duplicate uploads are detected so nothing
+  is counted twice.
+- The same data is indexed two ways. The Postgres tables serve exact queries, and every
+  transaction, month and category also becomes a searchable chunk in pgvector, with full-text and
+  trigram indexes alongside the embeddings.
+- Each question is planned by an agent that picks between the two: parameterised SQL tools for
+  anything arithmetic (totals, balances, the largest payment), hybrid search for anything fuzzy
+  ("that transfer to the plumber", a merchant printed as `AMZN MKTP IN*2K4`), or both. The answer
+  is written only from what those return, with the transactions cited.
+
+The LLM reads headers, repairs unclear rows from the numbers printed on them, plans the tool calls
+and words the answers. It never produces a number that the database or the PDF didn't.
 
 ## Setup
 
@@ -54,18 +72,26 @@ The API runs on the Mac itself, not in Docker, because Apple Vision OCR only wor
 
 ## Demo (about five minutes)
 
-1. On the Upload page, try the example "Statement with a typo". It pauses for review in under a
-   second.
+1. On the Upload page, try the example "Statement with a typo". It pauses for review almost at
+   once.
 2. Click Review now. The card shows a crop of the PDF page with the problem row boxed in red, the
-   rows around it, and the likely fix ("Amount is ₹842.60 debit"). Pick it, keep the follow-on
-   totals card as printed, and click Apply & re-check. The pipeline re-checks your answer and
-   carries on, live.
+   rows around it, and a suggested fix. Pick it, keep the follow-on totals card as printed, and
+   click Apply & re-check. The pipeline re-checks your answer and carries on, live.
 3. Open the Overview tab for the totals, category and monthly charts, the summary and the flagged
    anomalies. In Transactions, change a category; it applies to every row of that merchant and is
    remembered for future statements.
-4. On the Ask page, try "How much did I spend on groceries in January?" (answered by a SQL tool)
-   and "what did I pay the plumber?" (answered by search). Each answer shows which path answered
-   it and cites the transactions.
+4. Try the example "Salary account · 3 months" too, then ask these on the Ask page. Each was
+   tested against the example statements, and each answer shows which path answered it and cites
+   the transactions it used.
+
+   4.1 "How much did I spend on groceries in February 2025 in my Coral Savings Bank account?"
+   A total from a SQL tool, limited to one bank and one month.
+
+   4.2 "What was my biggest payment in March 2025?"
+   A transaction search sorted by amount, returning the single largest payment.
+
+   4.3 "Was I charged twice for anything?"
+   The duplicate charges flagged during ingestion, one for each example statement you have loaded.
 5. Try the scanned example to watch OCR, then look at the Agent timeline tab and the Evals page.
 
 The cloud LLM switch on the Upload and Ask pages decides whether statement text goes to Groq.
@@ -119,6 +145,8 @@ Some details that matter for bank data:
   that prints inconsistent numbers can be kept as printed.
 - Free-form SQL runs as a read-only database role, in a read-only transaction, with a time limit,
   after a parser-based validator.
+- Amounts are always shown in Indian rupee format with comma grouping and two decimals
+  (₹1,23,456.78). Text written by the LLM is reformatted this way after its numbers are checked.
 
 ## Results
 

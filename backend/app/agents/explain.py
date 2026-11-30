@@ -5,10 +5,11 @@ from __future__ import annotations
 
 import json
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict, Field
 
 from app.llm.client import LLMClient
 from app.services.anomaly import allowed_numbers, numbers_in, template_explanation
+from app.services.review import normalise_rupees
 
 SYSTEM = ("Write a one-sentence (max 20 words) plain-English explanation for each flagged bank "
           "transaction, for the account holder. Use only the facts given; amounts in rupees (₹). "
@@ -17,7 +18,9 @@ SYSTEM = ("Write a one-sentence (max 20 words) plain-English explanation for eac
 
 
 class _Line(BaseModel):
-    id: int
+    # "a_id" sorts first, so the model names the flagged item before explaining it
+    model_config = ConfigDict(populate_by_name=True)
+    id: int = Field(alias="a_id")
     explanation: str
 
 
@@ -48,5 +51,6 @@ def explain(anomalies: list[dict], rows_by_idx: dict[int, dict], llm: LLMClient 
             a = anomalies[line.id]
             ok_nums = allowed_numbers(a, rows_by_idx[a["idx"]])
             if line.explanation.strip() and numbers_in(line.explanation) <= ok_nums:
-                a["explanation"], a["explanation_source"] = line.explanation.strip(), "llm"
+                a["explanation"] = normalise_rupees(line.explanation.strip())  # after the check
+                a["explanation_source"] = "llm"
     return anomalies

@@ -200,3 +200,17 @@ def test_a_users_own_wrong_entry_is_called_that():
     iss = review(rows).issues[0]
     assert "values you entered" in iss.explanation and iss.severity == "fix"
     assert "statement prints" not in iss.explanation
+
+
+
+@pytest.mark.parametrize("raw,want", [
+    ("Income was ₹123,102.59 and Salary (₹82,000.0).", "Income was ₹1,23,102.59 and Salary (₹82,000.00)."),
+    ("A fee of ₹472.", "A fee of ₹472.00."),
+    ("net ₹-65,457.63", "net -₹65,457.63"),
+    ("Rs. 1500 and INR 2,50,000.5", "₹1,500.00 and ₹2,50,000.50"),
+    ("about ₹2 lakh or ₹1.5 crore", "about ₹2 lakh or ₹1.5 crore"),
+    ("on 2025-01-15, 3 transactions", "on 2025-01-15, 3 transactions"),
+])
+def test_llm_text_gets_one_rupee_style(raw, want):
+    from app.services.review import normalise_rupees
+    assert normalise_rupees(raw) == want

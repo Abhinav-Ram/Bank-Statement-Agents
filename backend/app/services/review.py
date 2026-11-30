@@ -18,6 +18,7 @@ applied without their answer.
 
 from __future__ import annotations
 
+import re
 from datetime import date
 from pathlib import Path
 from typing import Literal
@@ -84,6 +85,33 @@ def inr(paise: int) -> str:
             head = head[:-2]
         s = ",".join(([head] if head else []) + groups + [tail])
     return f"{'-' if paise < 0 else ''}₹{s}.{p:02d}"
+
+
+_RUPEE_AMOUNT = re.compile(
+    r"(?P<sign>-?)(?:₹|\bRs\.?|\bINR)\s?(?P<neg>-?)(?P<num>\d[\d,]*(?:\.\d+)?)"
+    # never stop inside a number ("1" of "1.5"), and skip amounts in words (₹2 lakh)
+    r"(?!\.?\d|,\d|\s?(?:lakh|lakhs|crore|crores|k\b|cr\b|l\b|mn\b|million|bn\b))",
+    re.IGNORECASE)
+
+
+def normalise_rupees(text: str) -> str:
+    """Every ₹ / Rs / INR amount in free text → one style: ₹1,23,456.78 (Indian grouping, two
+    decimals). For LLM-written text (answers, summaries, explanations) after its number check,
+    so values never change, only their formatting: '₹82,000.0' → '₹82,000.00',
+    '₹123,102.59' → '₹1,23,102.59', 'Rs 472' → '₹472.00'. Amounts written in words (₹2 lakh)
+    are left alone."""
+    from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
+
+    def fix(m: re.Match) -> str:
+        try:
+            v = Decimal(m.group("num").replace(",", ""))
+        except InvalidOperation:
+            return m.group(0)
+        paise = int((v * 100).quantize(Decimal(1), ROUND_HALF_UP))
+        neg = bool(m.group("sign") or m.group("neg"))
+        return inr(-paise if neg else paise)
+
+    return _RUPEE_AMOUNT.sub(fix, text)
 
 
 def date_text(d: str | None) -> str | None:

@@ -11,7 +11,7 @@ import re
 from collections.abc import Callable
 from typing import Literal
 
-from pydantic import BaseModel, Field, create_model
+from pydantic import BaseModel, ConfigDict, Field, create_model
 
 from app.llm.client import LLMClient
 from app.schemas.statement import Txn
@@ -128,7 +128,10 @@ CategoryName = Literal[tuple(ALL_CATEGORIES)]  # type: ignore[valid-type]
 
 
 class _Pick(BaseModel):
-    merchant: str
+    # "a_merchant" sorts first: Groq writes strict JSON alphabetically, and the merchant must be
+    # written before the category chosen for it (as "merchant" it came after the category)
+    model_config = ConfigDict(populate_by_name=True)
+    merchant: str = Field(alias="a_merchant")
     category: CategoryName  # type: ignore[valid-type]
     confidence: float = Field(ge=0, le=1)
 

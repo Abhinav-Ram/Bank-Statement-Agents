@@ -161,7 +161,9 @@ def narrate(fs: dict, llm: LLMClient | None) -> tuple[str, str]:
             break
         bad = check(text, fs)
         if text and not bad and len(text.split()) <= MAX_WORDS * 1.3:
-            return text, "llm" if attempt == 0 else "llm_regenerated"
+            from app.services.review import normalise_rupees
+            # checked above; now one ₹ style (₹1,23,456.78) whatever the model wrote
+            return normalise_rupees(text), "llm" if attempt == 0 else "llm_regenerated"
         msgs += [{"role": "assistant", "content": text},
                  {"role": "user", "content": "These numbers are not in the fact sheet: "
                   f"{', '.join(bad[:10]) or '(too long)'}. Rewrite using only fact-sheet numbers."}]
